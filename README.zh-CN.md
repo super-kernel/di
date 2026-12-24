@@ -127,7 +127,7 @@ php bin/greet.php
 
 ## 文档
 
-开发者文档用完整示例说明每一项能力、各种错误及其消息，以及不要这样做的事情：[SuperKernel DI](https://github.com/super-kernel/.github/blob/main/docs/components/di.zh-CN.md)。
+开发者文档用完整示例说明每一项能力、各种错误及其消息，以及不要这样做的事情：[SuperKernel DI](https://github.com/super-kernel/.github/blob/main/docs/zh-CN/components/di.md)。
 
 ## 许可证
 

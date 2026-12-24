@@ -127,7 +127,7 @@ It prints `Hello, SuperKernel!`.
 
 ## Documentation
 
-The developer documentation explains every capability with complete examples, the errors and their messages, and what not to do: [SuperKernel DI](https://github.com/super-kernel/.github/blob/main/docs/components/di.md).
+The developer documentation explains every capability with complete examples, the errors and their messages, and what not to do: [SuperKernel DI](https://github.com/super-kernel/.github/blob/main/docs/en/components/di.md).
 
 ## License
 
