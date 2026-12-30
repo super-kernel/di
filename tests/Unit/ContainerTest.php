@@ -11,8 +11,10 @@ use Psr\Container\ContainerExceptionInterface;
 use Psr\Container\ContainerInterface as PsrContainerInterface;
 use Psr\Container\NotFoundExceptionInterface;
 use ReflectionClass;
+use ReflectionProperty;
 use RuntimeException;
 use stdClass;
+use SuperKernel\Annotator\AnnotationCollector;
 use SuperKernel\Annotator\Model\AttributeMetadata;
 use SuperKernel\Attribute\Definer;
 use SuperKernel\Attribute\FactoryProvider;
@@ -20,6 +22,7 @@ use SuperKernel\Attribute\Provider;
 use SuperKernel\Attribute\Resolver;
 use SuperKernel\Contract\AnnotationCollectorInterface;
 use SuperKernel\Contract\ContainerInterface;
+use SuperKernel\Contract\ReflectorInterface;
 use SuperKernel\Di\Container;
 use SuperKernel\Di\Contract\DefinitionFactoryInterface;
 use SuperKernel\Di\Contract\PendingEntriesInterface;
@@ -51,6 +54,8 @@ use SuperKernel\Di\Tests\Fixture\Service;
 use SuperKernel\Di\Tests\Fixture\ThrowingDefiner;
 use SuperKernel\Di\Tests\Fixture\ThrowingService;
 use SuperKernel\Di\Tests\Fixture\UnresolvableService;
+use SuperKernel\Reflector\Facade\ReflectorFacade;
+use SuperKernel\Reflector\Reflector;
 use Swoole\Coroutine;
 use Throwable;
 
@@ -122,6 +127,32 @@ final class ContainerTest extends TestCase
         $this->assertSame($service->dependency, $container->get(Dependency::class));
         $this->assertSame('default', $container->get(DefaultedService::class)->name);
         $this->assertNull($container->get(NullableService::class)->dependency);
+    }
+
+    /** @throws Throwable When the operation under test throws */
+    public function testResolvesWithItsBuiltInsWhateverTheCollectorHolds(): void
+    {
+        $container = new Container(new AnnotationCollector([]));
+        $service = $container->get(Service::class);
+
+        $this->assertInstanceOf(Service::class, $service);
+        $this->assertSame($service->dependency, $container->get(Dependency::class));
+        $this->assertTrue($container->has(Dependency::class));
+    }
+
+    /** @throws Throwable When the operation under test throws */
+    public function testKeepsTheReflectorOfTheReflectorProviderUnlessAnEntrySuppliesOne(): void
+    {
+        $default = new Container(new AnnotationCollector([]))->get(ReflectorInterface::class);
+        $supplied = new Reflector();
+
+        $this->assertInstanceOf(Reflector::class, $default);
+        $facade = new ReflectionProperty(ReflectorFacade::class, 'reflector');
+        $this->assertSame($default, $facade->getValue());
+        $this->assertSame($supplied, new Container(new AnnotationCollector([]), [
+            ReflectorInterface::class => $supplied,
+        ])->get(ReflectorInterface::class));
+        $this->assertSame($default, $facade->getValue(), 'A supplied reflector does not replace the facade.');
     }
 
     /** @throws Throwable When fixture setup or the operation under test throws */

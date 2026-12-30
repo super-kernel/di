@@ -13,21 +13,35 @@ use SuperKernel\Di\Contract\DefinitionInterface;
 use SuperKernel\Di\Contract\ResolverFactoryInterface;
 use SuperKernel\Di\Contract\ResolverInterface;
 use SuperKernel\Di\Exception\ResolutionException;
+use SuperKernel\Di\Resolver\ClassResolver;
+use SuperKernel\Di\Resolver\FactoryResolver;
+use SuperKernel\Di\Resolver\MethodResolver;
+use SuperKernel\Di\Resolver\PropertyResolver;
+use SuperKernel\Di\Resolver\ProviderResolver;
 use Throwable;
 
 use function is_subclass_of;
 use function sprintf;
 
 /**
- * Resolves definitions through priority-discovered, container-bound resolvers.
+ * Resolves definitions through the built-in and the collected container-bound resolvers, in priority order.
  */
 final class ResolverFactory implements ResolverFactoryInterface
 {
+    /** The built-in resolvers and their priorities; a collected resolver of the same class adds nothing. */
+    private const array BUILT_IN_RESOLVERS = [
+        FactoryResolver::class  => 400,
+        ProviderResolver::class => 300,
+        ClassResolver::class    => 200,
+        PropertyResolver::class => 100,
+        MethodResolver::class   => 0,
+    ];
+
     /** @var SplPriorityQueue<ResolverInterface, array{int, int}> */
     private SplPriorityQueue $resolvers {
         /**
          * @throws ContainerExceptionInterface When the annotation collector is missing or cannot be resolved
-         * @throws InvalidArgumentException    When an annotated resolver is not a ResolverInterface or cannot be
+         * @throws InvalidArgumentException    When a resolver is not a ResolverInterface or cannot be
          *                                     constructed with the root container
          */
         get {
@@ -37,8 +51,13 @@ final class ResolverFactory implements ResolverFactoryInterface
                 $resolvers = new SplPriorityQueue();
                 $resolvers->setExtractFlags(SplPriorityQueue::EXTR_DATA);
                 $position = 0;
+                $priorities = self::BUILT_IN_RESOLVERS;
 
                 foreach ($collector->getClassesWithAttribute(ResolverAttribute::class) as $className => [$attribute]) {
+                    $priorities[$className] ??= $attribute->attribute()->priority;
+                }
+
+                foreach ($priorities as $className => $priority) {
                     if (!is_subclass_of($className, ResolverInterface::class)) {
                         throw new InvalidArgumentException(sprintf(
                             'Annotated resolver %s must implement %s.',
@@ -51,7 +70,7 @@ final class ResolverFactory implements ResolverFactoryInterface
                         $resolver = new $className($this->container);
                     } catch (Throwable $throwable) {
                         throw new InvalidArgumentException(sprintf(
-                            'Unable to create annotated resolver %s with the root container.',
+                            'Unable to create resolver %s with the root container.',
                             $className,
                         ), 0, $throwable);
                     }
@@ -59,7 +78,7 @@ final class ResolverFactory implements ResolverFactoryInterface
                     $resolvers->insert(
                         $resolver,
                         [
-                            $attribute->attribute()->priority,
+                            $priority,
                             -$position,
                         ],
                     );

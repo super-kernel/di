@@ -6,7 +6,6 @@ namespace SuperKernel\Di\Resolver;
 
 use Psr\Container\ContainerExceptionInterface;
 use Psr\Container\NotFoundExceptionInterface;
-use SuperKernel\Attribute\Resolver;
 use SuperKernel\Contract\ContainerInterface;
 use SuperKernel\Di\Contract\DefinitionInterface;
 use SuperKernel\Di\Contract\ResolverFactoryInterface;
@@ -23,11 +22,10 @@ use function is_array;
 /**
  * Resolves factory definitions through a container-owned callable factory.
  *
- * DI discovers it through #[Resolver].
+ * Built into every container through ResolverFactory.
  *
  * @internal
  */
-#[Resolver(priority: 400)]
 final class FactoryResolver implements ResolverInterface
 {
     private ResolverFactoryInterface $resolverFactory {

@@ -12,6 +12,7 @@ use ReflectionClass;
 use ReflectionMethod;
 use RuntimeException;
 use SplPriorityQueue;
+use SuperKernel;
 use SuperKernel\Annotator\Model\AttributeMetadata;
 use SuperKernel\Attribute\Definer;
 use SuperKernel\Attribute\FactoryProvider;
@@ -37,6 +38,8 @@ use SuperKernel\Di\Tests\Fixture\SkippingDefiner;
 use SuperKernel\Di\Tests\Fixture\ThrowingDefiner;
 use Throwable;
 
+use function array_map;
+use function iterator_to_array;
 use function sprintf;
 
 final class DefinitionFactoryTest extends TestCase
@@ -47,15 +50,24 @@ final class DefinitionFactoryTest extends TestCase
         self::resetDefiners();
         $metadata = $this->createStub(AttributeMetadataInterface::class);
         $metadata->method('attribute')->willReturn(new Definer(priority: 20));
-        $collector = $this->createMock(AnnotationCollectorInterface::class);
-        $collector->expects($this->once())->method('getClassesWithAttribute')->with(Definer::class)->willReturn([
-            LowPriorityDefiner::class => [
-                new AttributeMetadata(new Definer(priority: 10)),
-            ],
-            HighPriorityDefiner::class => [
-                $metadata,
-            ],
-        ]);
+        $queried = [];
+        $collector = $this->createStub(AnnotationCollectorInterface::class);
+        $collector->method('getClassesWithAttribute')->willReturnCallback(
+            static function (string $attribute) use ($metadata, &$queried): array {
+                $queried[] = $attribute;
+
+                return Definer::class === $attribute
+                    ? [
+                        LowPriorityDefiner::class => [
+                            new AttributeMetadata(new Definer(priority: 10)),
+                        ],
+                        HighPriorityDefiner::class => [
+                            $metadata,
+                        ],
+                    ]
+                    : [];
+            },
+        );
         $container = $this->createMock(ContainerInterface::class);
         $container->expects($this->once())->method('get')
             ->with(AnnotationCollectorInterface::class)->willReturn($collector);
@@ -68,6 +80,41 @@ final class DefinitionFactoryTest extends TestCase
         self::assertSame($definition, $factory->get('service'));
         self::assertSame(1, HighPriorityDefiner::$getCalls);
         self::assertSame(0, LowPriorityDefiner::$supportCalls);
+        self::assertSame([
+            Definer::class,
+            Provider::class,
+            FactoryProvider::class,
+        ], $queried, 'The built-in Provider and FactoryProvider definers read their declarations once.');
+    }
+
+    /** @throws Throwable When a definer cannot be created */
+    public function testACollectedBuiltInDefinerAddsNothing(): void
+    {
+        $factory = self::factory([
+            SuperKernel\Di\Definer\ClassDefiner::class => [
+                new AttributeMetadata(new Definer(priority: 500)),
+            ],
+            HighPriorityDefiner::class => [
+                new AttributeMetadata(new Definer(priority: 20)),
+            ],
+        ]);
+        $factory->get(Service::class);
+
+        $this->assertSame(
+            [
+                SuperKernel\Di\Definer\ProviderDefiner::class,
+                SuperKernel\Di\Definer\FactoryDefiner::class,
+                HighPriorityDefiner::class,
+                SuperKernel\Di\Definer\ClassDefiner::class,
+            ],
+            array_map(
+                static fn(object $definer): string => $definer::class,
+                iterator_to_array(
+                    clone new ReflectionClass(DefinitionFactory::class)->getProperty('definers')->getRawValue($factory),
+                    false,
+                ),
+            ),
+        );
     }
 
     public function testContractReturnsDefinitionsOrNull(): void

@@ -6,7 +6,6 @@ namespace SuperKernel\Di\Resolver;
 
 use Psr\Container\ContainerExceptionInterface;
 use Psr\Container\NotFoundExceptionInterface;
-use SuperKernel\Attribute\Resolver;
 use SuperKernel\Contract\ContainerInterface;
 use SuperKernel\Di\Contract\DefinitionInterface;
 use SuperKernel\Di\Contract\ResolverInterface;
@@ -17,11 +16,10 @@ use Throwable;
 /**
  * Resolves provider definitions through the container-owned provider class.
  *
- * DI discovers it through #[Resolver].
+ * Built into every container through ResolverFactory.
  *
  * @internal
  */
-#[Resolver(priority: 300)]
 final readonly class ProviderResolver implements ResolverInterface
 {
     public function __construct(private ContainerInterface $container)

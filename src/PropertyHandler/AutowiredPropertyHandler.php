@@ -11,7 +11,6 @@ use ReflectionException;
 use ReflectionNamedType;
 use ReflectionUnionType;
 use SuperKernel\Attribute\Autowired;
-use SuperKernel\Attribute\PropertyHandler;
 use SuperKernel\Contract\ContainerInterface;
 use SuperKernel\Contract\PropertyAttributeHandlerInterface;
 use SuperKernel\Contract\PropertyContextInterface;
@@ -34,11 +33,10 @@ use function sprintf;
  * Injects a property declared with #[Autowired] with its identifier's or type's container entry, as a lazy reference
  * when a proxy class is available.
  *
- * DI discovers it through #[PropertyHandler].
+ * Built into every container through PropertyDispatcher.
  *
  * @internal
  */
-#[PropertyHandler(Autowired::class)]
 final class AutowiredPropertyHandler implements PropertyAttributeHandlerInterface
 {
     private ReflectorInterface $reflector {

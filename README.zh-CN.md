@@ -112,7 +112,7 @@ php bin/greet.php
 | `SuperKernel\Di\Contract\ResolverInterface` | 接口 | 由解析器实现，解析器把定义转换为值。 |
 | `SuperKernel\Di\Contract\DefinitionFactoryInterface` | 接口 | 从容器获取一个标识符的定义。 |
 | `SuperKernel\Di\Contract\ResolverFactoryInterface` | 接口 | 解析一个定义而不共享其结果。 |
-| `SuperKernel\Di\Container` | 类 | 容器；`new Container($collector, $entries)` 用注解收集器创建一个容器。 |
+| `SuperKernel\Di\Container` | 类 | 容器；`new Container($collector, $entries)` 用任意注解收集器创建一个容器，适合在测试中使用。 |
 | `SuperKernel\Di\Provider\ContainerProvider` | 类 | 从 `skernel build` 的元数据恢复根容器。 |
 
 ## 需要了解的行为
@@ -120,6 +120,7 @@ php bin/greet.php
 - 在 `composer install` 或 `composer update` 之后，以及修改自动加载规则或带注解的类之后，请运行 `skernel build`，或者用会先构建的 `skernel run` 启动。元数据缺失或过期时，`ContainerProvider` 会抛出 `SuperKernel\Metadata\Exception\BuildRequiredException`，其消息以 ``Run `skernel build` to generate the project metadata.`` 结尾。修改带注解的类不会被检测到；容器会继续使用上一次构建的元数据。
 - 对于没有定义的标识符，`get()` 抛出 PSR-11 未找到异常 `SuperKernel\Di\Exception\NotFoundException`；其他所有失败都抛出 PSR-11 容器异常 `SuperKernel\Di\Exception\ResolutionException`，原始异常作为其前一个异常（previous）。你的构造函数和工厂抛出的 PSR-11 异常会原样传出。
 - 无效的声明在第一次需要它的查找时报告。同一个标识符有两个提供者（两个 `#[Provider]` 或两个 `#[FactoryProvider]`）时，所有尚未创建的条目的查找都会失败，`has()` 报告 `false`。第一次调用 `DefinitionFactoryInterface::get()` 时，无论标识符是什么，都会抛出这样的错误，其最内层的前一个异常（previous）带有例如 `Provider Src\Greeting\Greeter is declared by both Src\Greeting\EnglishGreeter and Src\Greeting\FrenchGreeter.` 的消息。
+- 无论注解收集器中有什么，每个容器都用其内置的定义器、解析器和属性处理器解析 `#[Provider]`、`#[FactoryProvider]`、构造函数注入和 `#[Autowired]`。`#[Definer]` 或 `#[Resolver]` 按优先级加入它们，优先级相同时排在内置项之后。没有 `SuperKernel\Contract\ReflectorInterface` 条目时，容器保留 `SuperKernel\Reflector\Provider\ReflectorProvider` 创建的反射器。
 - `has()` 从不创建条目：它报告一个标识符是否已被保留或具有定义；获取定义失败时报告 `false`。
 - 为一个标识符创建的第一个值会在容器的整个生命周期内保留；类或接口标识符必须解析为该类型的实例。
 - 属性在构造函数返回之后才注入，因此构造函数不能使用它。延迟属性持有的是一个代理，它与容器中的条目并不全等（`===`）。

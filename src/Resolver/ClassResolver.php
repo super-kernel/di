@@ -6,7 +6,6 @@ namespace SuperKernel\Di\Resolver;
 
 use Psr\Container\ContainerExceptionInterface;
 use ReflectionClass;
-use SuperKernel\Attribute\Resolver;
 use SuperKernel\Contract\ContainerInterface;
 use SuperKernel\Di\Contract\DefinitionInterface;
 use SuperKernel\Di\Contract\ResolverFactoryInterface;
@@ -26,11 +25,10 @@ use function is_string;
 /**
  * Resolves class definitions through constructor autowiring.
  *
- * DI discovers it through #[Resolver].
+ * Built into every container through ResolverFactory.
  *
  * @internal
  */
-#[Resolver(priority: 200)]
 final readonly class ClassResolver implements ResolverInterface
 {
     public function __construct(private ContainerInterface $container)

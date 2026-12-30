@@ -9,6 +9,7 @@ use InvalidArgumentException;
 use Psr\Container\ContainerExceptionInterface;
 use Psr\Container\ContainerInterface;
 use ReflectionAttribute;
+use SuperKernel\Attribute\Autowired;
 use SuperKernel\Attribute\PropertyHandler as PropertyHandlerAttribute;
 use SuperKernel\Contract\PropertyAttributeHandlerInterface;
 use SuperKernel\Contract\PropertyContextInterface;
@@ -16,18 +17,26 @@ use SuperKernel\Contract\ReflectorInterface;
 use SuperKernel\Di\Contract\PropertyDispatcherInterface;
 use SuperKernel\Di\Exception\ResolutionException;
 use SuperKernel\Di\Factory\ReservedCollector;
+use SuperKernel\Di\PropertyHandler\AutowiredPropertyHandler;
 use Throwable;
 
 use function array_key_exists;
 use function sprintf;
 
 /**
- * Container-owned discovery and dispatch of property Attribute handlers.
+ * Container-owned discovery and dispatch of the built-in and the collected property Attribute handlers.
  *
  * @internal
  */
 final class PropertyDispatcher implements PropertyDispatcherInterface
 {
+    /** The built-in handlers and the Attributes they handle; collected mappings of the same class add nothing. */
+    private const array BUILT_IN_HANDLERS = [
+        AutowiredPropertyHandler::class => [
+            Autowired::class,
+        ],
+    ];
+
     private ReflectorInterface $reflector;
 
     /** @var array<class-string, PropertyAttributeHandlerInterface> */
@@ -43,13 +52,23 @@ final class PropertyDispatcher implements PropertyDispatcherInterface
                 $handlers = [];
                 $handlerInstances = [];
                 $registered = [];
+                /** @var array<class-string, list<class-string>> $mappings */
+                $mappings = self::BUILT_IN_HANDLERS;
 
                 foreach ($collector->getClassesWithAttribute(
                     PropertyHandlerAttribute::class,
                 ) as $className => $attributes) {
-                    foreach ($attributes as $attribute) {
-                        $propertyAttribute = $attribute->attribute()->attribute;
+                    if (array_key_exists($className, $mappings)) {
+                        continue;
+                    }
 
+                    foreach ($attributes as $attribute) {
+                        $mappings[$className][] = $attribute->attribute()->attribute;
+                    }
+                }
+
+                foreach ($mappings as $className => $propertyAttributes) {
+                    foreach ($propertyAttributes as $propertyAttribute) {
                         try {
                             $this->reflector ??= $this->container->get(ReflectorInterface::class);
                             $reflection = $this->reflector->reflectClass($propertyAttribute);
@@ -127,7 +146,7 @@ final class PropertyDispatcher implements PropertyDispatcherInterface
                                 $handler = $handlerReflection->newInstance($this->container);
                             } catch (Throwable $throwable) {
                                 throw new InvalidArgumentException(sprintf(
-                                    'Unable to create annotated property handler %s with the root container.',
+                                    'Unable to create property handler %s with the root container.',
                                     $className,
                                 ), 0, $throwable);
                             }

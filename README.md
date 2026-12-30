@@ -112,7 +112,7 @@ It prints `Hello, SuperKernel!`.
 | `SuperKernel\Di\Contract\ResolverInterface` | Interface | Implemented by a resolver, which turns a definition into a value. |
 | `SuperKernel\Di\Contract\DefinitionFactoryInterface` | Interface | Obtains the definition of an identifier from the container. |
 | `SuperKernel\Di\Contract\ResolverFactoryInterface` | Interface | Resolves a definition without sharing the result. |
-| `SuperKernel\Di\Container` | Class | The container; `new Container($collector, $entries)` creates one from an annotation collector. |
+| `SuperKernel\Di\Container` | Class | The container; `new Container($collector, $entries)` creates one from any annotation collector, which is useful in tests. |
 | `SuperKernel\Di\Provider\ContainerProvider` | Class | Restores the root container from the metadata of `skernel build`. |
 
 ## Behavior to know
@@ -120,6 +120,7 @@ It prints `Hello, SuperKernel!`.
 - Run `skernel build` after `composer install` or `composer update` and after changing autoload rules or annotated classes, or start with `skernel run`, which builds first. When the metadata is missing or outdated, `ContainerProvider` raises `SuperKernel\Metadata\Exception\BuildRequiredException`, whose message ends with ``Run `skernel build` to generate the project metadata.`` A changed annotated class is not detected; the container keeps using the metadata of the last build.
 - `get()` raises `SuperKernel\Di\Exception\NotFoundException`, a PSR-11 not-found exception, for an identifier without a definition, and `SuperKernel\Di\Exception\ResolutionException`, a PSR-11 container exception, for every other failure, with the original exception as its previous one. PSR-11 exceptions thrown by your constructors and factories pass through unchanged.
 - An invalid declaration is reported at the first lookup that needs it. Two providers for one identifier, two `#[Provider]`s or two `#[FactoryProvider]`s, make every lookup of an entry not yet created fail, and `has()` reports `false`. The first call of `DefinitionFactoryInterface::get()` raises such an error whatever the identifier, with a message such as `Provider Src\Greeting\Greeter is declared by both Src\Greeting\EnglishGreeter and Src\Greeting\FrenchGreeter.` as its innermost previous exception.
+- Every container resolves `#[Provider]`, `#[FactoryProvider]`, constructor injection, and `#[Autowired]` with its built-in definers, resolvers, and property handler, whatever its annotation collector holds. A `#[Definer]` or `#[Resolver]` joins them by priority and is asked after a built-in of the same priority. Without a `SuperKernel\Contract\ReflectorInterface` entry, the container keeps the reflector that `SuperKernel\Reflector\Provider\ReflectorProvider` creates.
 - `has()` never creates an entry: it reports whether an identifier is kept or has a definition, and reports `false` when finding the definition fails.
 - The first value created for an identifier is kept for the life of the container; a class or interface identifier must resolve to an instance of that type.
 - A property is injected after the constructor returns, so the constructor cannot use it. A lazy property holds a proxy, which is not identical (`===`) to the container's entry.

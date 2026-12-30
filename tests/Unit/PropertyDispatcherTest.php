@@ -19,6 +19,7 @@ use SuperKernel\Contract\ReflectorInterface;
 use SuperKernel\Di\Exception\NotFoundException;
 use SuperKernel\Di\Property\PropertyContext;
 use SuperKernel\Di\Property\PropertyDispatcher;
+use SuperKernel\Di\PropertyHandler\AutowiredPropertyHandler;
 use SuperKernel\Di\Tests\Fixture\ThirdPartyPropertyAttribute;
 use SuperKernel\Di\Tests\Fixture\ThirdPartyPropertyHandler;
 use SuperKernel\Di\Tests\Fixture\ThirdPartyPropertyService;
@@ -45,16 +46,14 @@ final class PropertyDispatcherTest extends TestCase
     {
         $collector = $this->collector($independent);
         $reflector = $this->createMock(ReflectorInterface::class);
-        $reflector->expects($this->exactly(2))->method('reflectClass')->willReturnMap([
-            [
-                ThirdPartyPropertyAttribute::class,
-                new ReflectionClass(ThirdPartyPropertyAttribute::class),
-            ],
-            [
-                ThirdPartyPropertyHandler::class,
-                new ReflectionClass(ThirdPartyPropertyHandler::class),
-            ],
-        ]);
+        $reflected = [];
+        $reflector->expects($this->exactly(4))->method('reflectClass')->willReturnCallback(
+            static function (string $class) use (&$reflected): ReflectionClass {
+                $reflected[] = $class;
+
+                return new ReflectionClass($class);
+            },
+        );
         $lookups = [];
         $container = $this->createMock(ContainerInterface::class);
         $container->expects($this->exactly(2))->method('get')->willReturnCallback(
@@ -72,7 +71,13 @@ final class PropertyDispatcherTest extends TestCase
 
         $this->assertSame([], $lookups);
         $this->assertTrue($dispatcher->supports(ThirdPartyPropertyAttribute::class));
-        $this->assertFalse($dispatcher->supports(Autowired::class));
+        $this->assertTrue($dispatcher->supports(Autowired::class));
+        $this->assertSame([
+            Autowired::class,
+            AutowiredPropertyHandler::class,
+            ThirdPartyPropertyAttribute::class,
+            ThirdPartyPropertyHandler::class,
+        ], $reflected, 'The built-in handler is registered before the collected one.');
 
         $property = new ReflectionClass(ThirdPartyPropertyService::class)->getProperty('handled');
         $context = new PropertyContext(ThirdPartyPropertyService::class, $property);
@@ -86,19 +91,38 @@ final class PropertyDispatcherTest extends TestCase
     }
 
     /**
-     * @throws ContainerExceptionInterface When the annotation collector cannot be resolved
+     * @throws ContainerExceptionInterface When the annotation collector or the reflector cannot be resolved
      */
-    public function testDoesNotResolveTheReflectorWhenNoHandlersAreRegistered(): void
+    public function testRegistersOnlyTheBuiltInHandlerWhenNoHandlersAreCollected(): void
     {
         $collector = $this->createStub(AnnotationCollectorInterface::class);
         $collector->method('getClassesWithAttribute')->willReturn([]);
+        $reflector = $this->createMock(ReflectorInterface::class);
+        $reflector->expects($this->exactly(2))->method('reflectClass')->willReturnCallback(
+            static fn(string $class): ReflectionClass => new ReflectionClass($class),
+        );
+        $lookups = [];
         $container = $this->createMock(ContainerInterface::class);
-        $container->expects($this->once())->method('get')
-            ->with(AnnotationCollectorInterface::class)->willReturn($collector);
+        $container->expects($this->exactly(2))->method('get')->willReturnCallback(
+            static function (string $identifier) use ($collector, $reflector, &$lookups): object {
+                $lookups[] = $identifier;
+
+                return match ($identifier) {
+                    AnnotationCollectorInterface::class => $collector,
+                    ReflectorInterface::class           => $reflector,
+                    default                             => self::fail('Unexpected container lookup: ' . $identifier),
+                };
+            },
+        );
         $dispatcher = new PropertyDispatcher($container);
 
+        $this->assertSame([], $lookups);
         $this->assertFalse($dispatcher->supports(ThirdPartyPropertyAttribute::class));
-        $this->assertFalse($dispatcher->supports(Autowired::class));
+        $this->assertTrue($dispatcher->supports(Autowired::class));
+        $this->assertSame([
+            AnnotationCollectorInterface::class,
+            ReflectorInterface::class,
+        ], $lookups);
     }
 
     public function testPreservesContainerExceptionsWhenTheReflectorCannotBeResolved(): void

@@ -14,6 +14,9 @@ use SuperKernel\Contract\AnnotationCollectorInterface;
 use SuperKernel\Di\Contract\DefinerInterface;
 use SuperKernel\Di\Contract\DefinitionFactoryInterface;
 use SuperKernel\Di\Contract\DefinitionInterface;
+use SuperKernel\Di\Definer\ClassDefiner;
+use SuperKernel\Di\Definer\FactoryDefiner;
+use SuperKernel\Di\Definer\ProviderDefiner;
 use SuperKernel\Di\Exception\ResolutionException;
 use Throwable;
 
@@ -21,15 +24,22 @@ use function array_key_exists;
 use function sprintf;
 
 /**
- * Selects definitions from an immutable, priority-ordered definer queue.
+ * Selects definitions from an immutable, priority-ordered queue of the built-in definers and the collected ones.
  */
 final class DefinitionFactory implements DefinitionFactoryInterface
 {
+    /** The built-in definers and their priorities; a collected definer of the same class adds nothing. */
+    private const array BUILT_IN_DEFINERS = [
+        ProviderDefiner::class => 200,
+        FactoryDefiner::class  => 100,
+        ClassDefiner::class    => 0,
+    ];
+
     /** @var SplPriorityQueue<DefinerInterface, array{int, int}> */
     private SplPriorityQueue $definers {
         /**
          * @throws ContainerExceptionInterface When the annotation collector is missing or cannot be resolved
-         * @throws InvalidArgumentException    When an annotated definer cannot be reflected, validated, or constructed
+         * @throws InvalidArgumentException    When a definer cannot be reflected, validated, or constructed
          */
         get {
             if (!isset($this->definers)) {
@@ -37,8 +47,13 @@ final class DefinitionFactory implements DefinitionFactoryInterface
                 $definers = new SplPriorityQueue();
                 $definers->setExtractFlags(SplPriorityQueue::EXTR_DATA);
                 $position = 0;
+                $priorities = self::BUILT_IN_DEFINERS;
 
                 foreach ($collector->getClassesWithAttribute(DefinerAttribute::class) as $className => [$attribute]) {
+                    $priorities[$className] ??= $attribute->attribute()->priority;
+                }
+
+                foreach ($priorities as $className => $priority) {
                     try {
                         $reflection = new ReflectionClass($className);
                     } catch (Throwable $throwable) {
@@ -74,7 +89,7 @@ final class DefinitionFactory implements DefinitionFactoryInterface
                             : $reflection->newInstance($collector);
                     } catch (Throwable $throwable) {
                         throw new InvalidArgumentException(sprintf(
-                            'Unable to create annotated definer %s with the available bootstrap dependencies.',
+                            'Unable to create definer %s with the available bootstrap dependencies.',
                             $className,
                         ), 0, $throwable);
                     }
@@ -90,7 +105,7 @@ final class DefinitionFactory implements DefinitionFactoryInterface
                     $definers->insert(
                         $definer,
                         [
-                            $attribute->attribute()->priority,
+                            $priority,
                             -$position,
                         ],
                     );
