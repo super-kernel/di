@@ -6,6 +6,13 @@ namespace SuperKernel\Di\Definition;
 
 use SuperKernel\Di\Contract\DefinitionInterface;
 
+/**
+ * Describes an entry that a factory-provider creates.
+ *
+ * Created by the built-in factory definer and resolved by the built-in factory resolver.
+ *
+ * @internal
+ */
 final readonly class FactoryDefinition implements DefinitionInterface
 {
     /**

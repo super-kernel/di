@@ -19,6 +19,10 @@ use Throwable;
 
 /**
  * Dispatches exact native property Attributes to their discovered handlers in reflection order.
+ *
+ * DI discovers it through #[Resolver].
+ *
+ * @internal
  */
 #[Resolver(priority: 100)]
 final class PropertyResolver implements ResolverInterface

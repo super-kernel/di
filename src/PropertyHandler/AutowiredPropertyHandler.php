@@ -30,6 +30,14 @@ use function interface_exists;
 use function is_object;
 use function sprintf;
 
+/**
+ * Injects a property declared with #[Autowired] with its identifier's or type's container entry, as a lazy reference
+ * when a proxy class is available.
+ *
+ * DI discovers it through #[PropertyHandler].
+ *
+ * @internal
+ */
 #[PropertyHandler(Autowired::class)]
 final class AutowiredPropertyHandler implements PropertyAttributeHandlerInterface
 {

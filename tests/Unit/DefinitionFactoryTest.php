@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace SuperKernel\Di\Tests\Unit;
 
 use InvalidArgumentException;
+use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 use Psr\Container\ContainerInterface;
 use ReflectionClass;
@@ -13,6 +14,8 @@ use RuntimeException;
 use SplPriorityQueue;
 use SuperKernel\Annotator\Model\AttributeMetadata;
 use SuperKernel\Attribute\Definer;
+use SuperKernel\Attribute\FactoryProvider;
+use SuperKernel\Attribute\Provider;
 use SuperKernel\Contract\AnnotationCollectorInterface;
 use SuperKernel\Contract\AttributeMetadataInterface;
 use SuperKernel\Di\Contract\DefinitionFactoryInterface;
@@ -20,13 +23,21 @@ use SuperKernel\Di\Contract\DefinitionInterface;
 use SuperKernel\Di\Definition\ClassDefinition;
 use SuperKernel\Di\Exception\ResolutionException;
 use SuperKernel\Di\Factory\DefinitionFactory;
+use SuperKernel\Di\Tests\Fixture\AnnotatedProvider;
 use SuperKernel\Di\Tests\Fixture\ContainerFactory;
 use SuperKernel\Di\Tests\Fixture\Dependency;
+use SuperKernel\Di\Tests\Fixture\FactoryProduct;
 use SuperKernel\Di\Tests\Fixture\HighPriorityDefiner;
 use SuperKernel\Di\Tests\Fixture\LowPriorityDefiner;
+use SuperKernel\Di\Tests\Fixture\Provider\AnnotatedProvider as ProviderAnnotatedProvider;
+use SuperKernel\Di\Tests\Fixture\Provider\MethodInjectedProvider;
+use SuperKernel\Di\Tests\Fixture\ProviderContract;
+use SuperKernel\Di\Tests\Fixture\Service;
 use SuperKernel\Di\Tests\Fixture\SkippingDefiner;
 use SuperKernel\Di\Tests\Fixture\ThrowingDefiner;
 use Throwable;
+
+use function sprintf;
 
 final class DefinitionFactoryTest extends TestCase
 {
@@ -212,8 +223,76 @@ final class DefinitionFactoryTest extends TestCase
     }
 
     /**
+     * @return iterable<string, array{array<class-string, list<AttributeMetadata<object>>>, string}>
+     */
+    public static function duplicateDeclarations(): iterable
+    {
+        yield 'Provider' => [
+            [
+                AnnotatedProvider::class => [
+                    new AttributeMetadata(new Provider(ProviderContract::class)),
+                ],
+                Service::class => [
+                    new AttributeMetadata(new Provider(ProviderContract::class)),
+                ],
+            ],
+            sprintf(
+                'Provider %s is declared by both %s and %s.',
+                ProviderContract::class,
+                AnnotatedProvider::class,
+                Service::class,
+            ),
+        ];
+
+        yield 'FactoryProvider' => [
+            [
+                ProviderAnnotatedProvider::class => [
+                    new AttributeMetadata(new FactoryProvider(FactoryProduct::class)),
+                ],
+                MethodInjectedProvider::class => [
+                    new AttributeMetadata(new FactoryProvider(FactoryProduct::class)),
+                ],
+            ],
+            sprintf(
+                'Factory provider for %s is declared by both %s and %s.',
+                FactoryProduct::class,
+                ProviderAnnotatedProvider::class,
+                MethodInjectedProvider::class,
+            ),
+        ];
+    }
+
+    /**
+     * The build entry relies on this: has() reports the failure as false, while the first lookup through the reserved
+     * definition factory raises it with the duplicate as its innermost cause.
+     *
      * @param array<class-string, list<AttributeMetadata<object>>> $classes
      *
+     * @throws Throwable When fixture setup fails
+     */
+    #[DataProvider('duplicateDeclarations')]
+    public function testFirstLookupRaisesADuplicateDeclarationNamingBothClasses(array $classes, string $message): void
+    {
+        $container = ContainerFactory::create($classes);
+
+        self::assertFalse($container->has(Dependency::class));
+
+        try {
+            $container->get(DefinitionFactoryInterface::class)->get('any-identifier');
+            self::fail('Expected the duplicate declaration to fail the first lookup.');
+        } catch (ResolutionException $exception) {
+            $cause = $exception;
+
+            while (null !== $cause->getPrevious()) {
+                $cause = $cause->getPrevious();
+            }
+
+            self::assertInstanceOf(InvalidArgumentException::class, $cause);
+            self::assertSame($message, $cause->getMessage());
+        }
+    }
+
+    /**
      * @throws Throwable When fixture setup or a supplied test callback fails
      */
     private static function factory(array $classes): DefinitionFactoryInterface

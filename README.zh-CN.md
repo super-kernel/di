@@ -22,13 +22,13 @@ composer require super-kernel/di
 - 作为扩展点的自定义属性注解、定义器（definer）和解析器（resolver）。
 - 从 `skernel build` 的元数据恢复根容器，启动时不扫描。
 - 当调用方自己持有对象时，在容器的共享之外解析一个新对象。
+- 检测循环依赖，并报出条目的依赖链。
 
 它不提供：
 
 - 子容器、作用域或按请求的生命周期；
 - 运行时注册或替换条目；
 - 编译后的容器；
-- 循环依赖检测；
 - 防止两个协程同时创建同一个条目的保护。
 
 ## 快速开始
@@ -119,11 +119,11 @@ php bin/greet.php
 
 - 在 `composer install` 或 `composer update` 之后，以及修改自动加载规则或带注解的类之后，请运行 `skernel build`，或者用会先构建的 `skernel run` 启动。元数据缺失或过期时，`ContainerProvider` 会抛出 `SuperKernel\Metadata\Exception\BuildRequiredException`，其消息以 ``Run `skernel build` to generate the project metadata.`` 结尾。修改带注解的类不会被检测到；容器会继续使用上一次构建的元数据。
 - 对于没有定义的标识符，`get()` 抛出 PSR-11 未找到异常 `SuperKernel\Di\Exception\NotFoundException`；其他所有失败都抛出 PSR-11 容器异常 `SuperKernel\Di\Exception\ResolutionException`，原始异常作为其前一个异常（previous）。你的构造函数和工厂抛出的 PSR-11 异常会原样传出。
-- 无效的声明（例如同一个标识符有两个提供者）在第一次需要它的查找时报告，而不是由 `skernel build` 报告。同一个标识符有两个提供者时，所有尚未创建的条目的查找都会失败。
+- 无效的声明在第一次需要它的查找时报告。同一个标识符有两个提供者（两个 `#[Provider]` 或两个 `#[FactoryProvider]`）时，所有尚未创建的条目的查找都会失败，`has()` 报告 `false`。第一次调用 `DefinitionFactoryInterface::get()` 时，无论标识符是什么，都会抛出这样的错误，其最内层的前一个异常（previous）带有例如 `Provider Src\Greeting\Greeter is declared by both Src\Greeting\EnglishGreeter and Src\Greeting\FrenchGreeter.` 的消息。
 - `has()` 从不创建条目：它报告一个标识符是否已被保留或具有定义；获取定义失败时报告 `false`。
 - 为一个标识符创建的第一个值会在容器的整个生命周期内保留；类或接口标识符必须解析为该类型的实例。
 - 属性在构造函数返回之后才注入，因此构造函数不能使用它。延迟属性持有的是一个代理，它与容器中的条目并不全等（`===`）。
-- 循环依赖会以致命错误结束进程。
+- 一个条目经由一条依赖链依赖于自身时，会抛出带有该链条的 `ResolutionException`，例如 `Circular dependency: Src\A -> Src\B -> Src\A.`。链条按 Swoole 协程和 Fiber 分别记录，因此两个协程或 Fiber 同时创建同一个条目不算循环：两者都会创建它，最先完成的值被保留。
 
 ## 文档
 

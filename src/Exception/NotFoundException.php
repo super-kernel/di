@@ -10,6 +10,9 @@ use Throwable;
 
 use function sprintf;
 
+/**
+ * Raised by Container::get() when no definer supports an identifier.
+ */
 final class NotFoundException extends InvalidArgumentException implements NotFoundExceptionInterface
 {
     public function __construct(private readonly string $identifier, ?Throwable              $previous = null)

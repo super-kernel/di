@@ -4,17 +4,20 @@ declare(strict_types=1);
 
 namespace SuperKernel\Di;
 
+use Psr\Container\ContainerExceptionInterface;
 use Psr\Container\ContainerInterface as PsrContainerInterface;
 use SuperKernel\Contract\AnnotationCollectorInterface;
 use SuperKernel\Contract\ContainerInterface;
 use SuperKernel\Di\Contract\DefinitionFactoryInterface;
 use SuperKernel\Di\Contract\DefinitionInterface;
+use SuperKernel\Di\Contract\PendingEntriesInterface;
 use SuperKernel\Di\Contract\ResolverFactoryInterface;
 use SuperKernel\Di\Contract\RetainedEntriesInterface;
 use SuperKernel\Di\Exception\NotFoundException;
 use SuperKernel\Di\Exception\ResolutionException;
 use SuperKernel\Di\Factory\DefinitionFactory;
 use SuperKernel\Di\Factory\ResolverFactory;
+use SuperKernel\Di\Storage\PendingEntries;
 use SuperKernel\Di\Storage\RetainedEntries;
 use Throwable;
 
@@ -33,6 +36,8 @@ final readonly class Container implements ContainerInterface
 
     private ResolverFactoryInterface $resolverFactory;
 
+    private PendingEntriesInterface $pendingEntries;
+
     /**
      * @param array<string, mixed> $entries Shared services already created in this process;
      *                                      reserved IDs remain canonical
@@ -44,6 +49,7 @@ final readonly class Container implements ContainerInterface
         $this->definitionFactory = new DefinitionFactory($this);
         $this->resolverFactory = new ResolverFactory($this);
         $this->retainedEntries = new RetainedEntries();
+        $this->pendingEntries = new PendingEntries();
         $this->retainedEntries->retain(self::class, $this);
         $this->retainedEntries->retain(ContainerInterface::class, $this);
         $this->retainedEntries->retain(PsrContainerInterface::class, $this);
@@ -79,6 +85,13 @@ final readonly class Container implements ContainerInterface
         }
     }
 
+    /**
+     * @throws NotFoundException           When no definer supports the identifier
+     * @throws ResolutionException         When the definition cannot be obtained or resolved, the entry depends on
+     *                                     itself through a chain of entries, or the value does not match a class or
+     *                                     interface identifier
+     * @throws ContainerExceptionInterface When a constructor or factory raises a PSR-11 exception, passed unchanged
+     */
     public function get(string $id): mixed
     {
         if ($this->retainedEntries->has($id)) {
@@ -91,7 +104,13 @@ final readonly class Container implements ContainerInterface
             throw NotFoundException::forIdentifier($id);
         }
 
-        $instance = $this->resolverFactory->resolve($definition);
+        $this->pendingEntries->enter($id);
+
+        try {
+            $instance = $this->resolverFactory->resolve($definition);
+        } finally {
+            $this->pendingEntries->leave();
+        }
 
         if (
             (class_exists($id) || interface_exists($id))

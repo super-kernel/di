@@ -77,6 +77,10 @@ final class ResolverFactory implements ResolverFactoryInterface
     {
     }
 
+    /**
+     * @throws ContainerExceptionInterface When no resolver supports the definition, a resolver cannot be created, or
+     *                                     resolution fails
+     */
     public function resolve(DefinitionInterface $definition): mixed
     {
         try {

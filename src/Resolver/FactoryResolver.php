@@ -22,6 +22,10 @@ use function is_array;
 
 /**
  * Resolves factory definitions through a container-owned callable factory.
+ *
+ * DI discovers it through #[Resolver].
+ *
+ * @internal
  */
 #[Resolver(priority: 400)]
 final class FactoryResolver implements ResolverInterface
