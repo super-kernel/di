@@ -8,6 +8,10 @@ use SuperKernel\Di\Contract\DefinitionInterface;
 
 /**
  * Describes the injectable properties declared by one class.
+ *
+ * Created and resolved by the built-in class and property resolvers.
+ *
+ * @internal
  */
 final readonly class PropertyDefinition implements DefinitionInterface
 {

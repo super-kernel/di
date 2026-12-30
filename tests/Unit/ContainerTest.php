@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace SuperKernel\Di\Tests\Unit;
 
 use Fiber;
+use PHPUnit\Framework\Attributes\RequiresPhpExtension;
 use PHPUnit\Framework\TestCase;
 use Psr\Container\ContainerExceptionInterface;
 use Psr\Container\ContainerInterface as PsrContainerInterface;
@@ -21,6 +22,7 @@ use SuperKernel\Contract\AnnotationCollectorInterface;
 use SuperKernel\Contract\ContainerInterface;
 use SuperKernel\Di\Container;
 use SuperKernel\Di\Contract\DefinitionFactoryInterface;
+use SuperKernel\Di\Contract\PendingEntriesInterface;
 use SuperKernel\Di\Contract\ResolverFactoryInterface;
 use SuperKernel\Di\Contract\RetainedEntriesInterface;
 use SuperKernel\Di\Exception\NotFoundException;
@@ -29,7 +31,10 @@ use SuperKernel\Di\Factory\DefinitionFactory;
 use SuperKernel\Di\Factory\ResolverFactory;
 use SuperKernel\Di\Tests\Fixture\AmbiguousService;
 use SuperKernel\Di\Tests\Fixture\AnnotatedProvider;
+use SuperKernel\Di\Tests\Fixture\CircularFirstService;
+use SuperKernel\Di\Tests\Fixture\CircularSecondService;
 use SuperKernel\Di\Tests\Fixture\ContainerFactory;
+use SuperKernel\Di\Tests\Fixture\CoroutineYieldingService;
 use SuperKernel\Di\Tests\Fixture\DefaultedService;
 use SuperKernel\Di\Tests\Fixture\Dependency;
 use SuperKernel\Di\Tests\Fixture\FactoryProduct;
@@ -46,9 +51,12 @@ use SuperKernel\Di\Tests\Fixture\Service;
 use SuperKernel\Di\Tests\Fixture\ThrowingDefiner;
 use SuperKernel\Di\Tests\Fixture\ThrowingService;
 use SuperKernel\Di\Tests\Fixture\UnresolvableService;
+use Swoole\Coroutine;
 use Throwable;
 
 use function sort;
+use function sprintf;
+use function Swoole\Coroutine\run;
 
 final class ContainerTest extends TestCase
 {
@@ -60,6 +68,7 @@ final class ContainerTest extends TestCase
         $definitionFactory = $reflection->getProperty('definitionFactory');
         $retainedEntries = $reflection->getProperty('retainedEntries');
         $resolverFactory = $reflection->getProperty('resolverFactory');
+        $pendingEntries = $reflection->getProperty('pendingEntries');
         $declaredMethods = [];
 
         foreach ($reflection->getMethods() as $method) {
@@ -97,6 +106,9 @@ final class ContainerTest extends TestCase
         $this->assertTrue($resolverFactory->isPrivate());
         $this->assertTrue($resolverFactory->isReadOnly());
         $this->assertSame(ResolverFactoryInterface::class, (string) $resolverFactory->getType());
+        $this->assertTrue($pendingEntries->isPrivate());
+        $this->assertTrue($pendingEntries->isReadOnly());
+        $this->assertSame(PendingEntriesInterface::class, (string) $pendingEntries->getType());
     }
 
     /** @throws Throwable When fixture setup or the operation under test throws */
@@ -377,6 +389,86 @@ final class ContainerTest extends TestCase
         $this->assertSame($rootService->dependency, $dependencyFiber->getReturn());
         $this->assertSame($rootService, $container->get(InterleavingRootService::class));
         $this->assertSame($rootService->dependency, $container->get(InterleavingDependency::class));
+    }
+
+    /** @throws Throwable When fixture setup or the operation under test throws */
+    public function testCircularConstructorDependencyRaisesTheChainAndLeavesTheContainerUsable(): void
+    {
+        $container = $this->createContainer();
+        $message = sprintf(
+            'Circular dependency: %s -> %s -> %s.',
+            CircularFirstService::class,
+            CircularSecondService::class,
+            CircularFirstService::class,
+        );
+
+        foreach ([
+            1,
+            2,
+        ] as $attempt) {
+            try {
+                $container->get(CircularFirstService::class);
+                $this->fail(sprintf('Expected a circular dependency on attempt %d.', $attempt));
+            } catch (ResolutionException $exception) {
+                $this->assertSame($message, $exception->getMessage());
+            }
+        }
+
+        $this->assertTrue($container->has(CircularFirstService::class));
+        $this->assertInstanceOf(Dependency::class, $container->get(Dependency::class));
+    }
+
+    /** @throws Throwable When fixture setup or the operation under test throws */
+    public function testCircularConstructorDependencyIsDetectedInsideAFiber(): void
+    {
+        $container = $this->createContainer();
+        $fiber = new Fiber(static function () use ($container): string {
+            try {
+                $container->get(CircularSecondService::class);
+
+                return 'resolved';
+            } catch (ResolutionException $exception) {
+                return $exception->getMessage();
+            }
+        });
+
+        $fiber->start();
+
+        $this->assertSame(sprintf(
+            'Circular dependency: %s -> %s -> %s.',
+            CircularSecondService::class,
+            CircularFirstService::class,
+            CircularSecondService::class,
+        ), $fiber->getReturn());
+    }
+
+    /** @throws Throwable When fixture setup or the operation under test throws */
+    #[RequiresPhpExtension('swoole')]
+    public function testConcurrentCoroutinesCreateOneEntryWithoutAFalseCycle(): void
+    {
+        CoroutineYieldingService::$constructions = 0;
+        $container = $this->createContainer();
+        $results = [];
+
+        run(static function () use ($container, &$results): void {
+            foreach ([
+                0,
+                1,
+            ] as $index) {
+                Coroutine::create(static function () use ($container, &$results, $index): void {
+                    try {
+                        $results[$index] = $container->get(CoroutineYieldingService::class);
+                    } catch (Throwable $throwable) {
+                        $results[$index] = $throwable;
+                    }
+                });
+            }
+        });
+
+        $this->assertSame(2, CoroutineYieldingService::$constructions);
+        $this->assertInstanceOf(CoroutineYieldingService::class, $results[0]);
+        $this->assertSame($results[0], $results[1]);
+        $this->assertSame($results[0], $container->get(CoroutineYieldingService::class));
     }
 
     /** @throws Throwable When fixture setup or the operation under test throws */

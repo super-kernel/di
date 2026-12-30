@@ -11,13 +11,26 @@ use function get_debug_type;
 use function implode;
 use function sprintf;
 
+/**
+ * Raised by the container for every failure other than a missing definition, with the original failure as its previous
+ * exception.
+ *
+ * A custom resolver may raise unsupportedDefinition() and constructionFailed(); the other named constructors belong
+ * to the built-in definers and resolvers.
+ */
 final class ResolutionException extends ContainerException
 {
+    /**
+     * @internal
+     */
     public static function definitionLookupFailed(string $identifier, Throwable $previous): self
     {
         return new self(sprintf('Unable to obtain a definition for container entry "%s".', $identifier), 0, $previous);
     }
 
+    /**
+     * @internal
+     */
     public static function resolverDispatchFailed(DefinitionInterface $definition, Throwable $previous): self
     {
         return new self(
@@ -27,6 +40,9 @@ final class ResolutionException extends ContainerException
         );
     }
 
+    /**
+     * Raised by a resolver whose resolve() receives a definition it does not support.
+     */
     public static function unsupportedDefinition(DefinitionInterface $definition): self
     {
         return new self(sprintf('No resolver supports definition "%s".', get_debug_type($definition)));
@@ -34,6 +50,8 @@ final class ResolutionException extends ContainerException
 
     /**
      * @param class-string $identifier
+     *
+     * @internal
      */
     public static function entryTypeMismatch(string $identifier, string $actualType): self
     {
@@ -45,6 +63,20 @@ final class ResolutionException extends ContainerException
         ));
     }
 
+    /**
+     * @param non-empty-list<string> $chain The entries being created, from the first occurrence of the repeated entry
+     *                                      to its repetition
+     *
+     * @internal
+     */
+    public static function circularDependency(array $chain): self
+    {
+        return new self(sprintf('Circular dependency: %s.', implode(' -> ', $chain)));
+    }
+
+    /**
+     * Raised by a resolver that cannot create the entry of a class, with the failure as the previous exception.
+     */
     public static function constructionFailed(string $class, Throwable $previous): self
     {
         return new self(sprintf('Unable to construct container entry "%s".', $class), 0, $previous);
@@ -53,6 +85,8 @@ final class ResolutionException extends ContainerException
     /**
      * @param class-string $factoryClass
      * @param class-string $className
+     *
+     * @internal
      */
     public static function factoryInvocationFailed(
         string    $factoryClass,
@@ -70,6 +104,8 @@ final class ResolutionException extends ContainerException
     /**
      * @param class-string $providerClass
      * @param class-string $className
+     *
+     * @internal
      */
     public static function providerResolutionFailed(
         string    $providerClass,
@@ -84,16 +120,25 @@ final class ResolutionException extends ContainerException
         ), 0, $previous);
     }
 
+    /**
+     * @internal
+     */
     public static function methodNotFound(string $class, string $method): self
     {
         return new self(sprintf('Method %s::%s does not exist.', $class, $method));
     }
 
+    /**
+     * @internal
+     */
     public static function methodInspectionFailed(string $class, string $method, Throwable $previous): self
     {
         return new self(sprintf('Unable to inspect method %s::%s.', $class, $method), 0, $previous);
     }
 
+    /**
+     * @internal
+     */
     public static function invalidMethodArguments(string $class, string $method, string $type): self
     {
         return new self(sprintf(
@@ -104,11 +149,17 @@ final class ResolutionException extends ContainerException
         ));
     }
 
+    /**
+     * @internal
+     */
     public static function propertyInspectionFailed(string $class, Throwable $previous): self
     {
         return new self(sprintf('Unable to inspect injectable properties on %s.', $class), 0, $previous);
     }
 
+    /**
+     * @internal
+     */
     public static function invalidPropertyValues(string $class, string $type): self
     {
         return new self(sprintf(
@@ -118,6 +169,9 @@ final class ResolutionException extends ContainerException
         ));
     }
 
+    /**
+     * @internal
+     */
     public static function invalidPropertyName(string $class, mixed $property): self
     {
         return new self(sprintf(
@@ -127,11 +181,17 @@ final class ResolutionException extends ContainerException
         ));
     }
 
+    /**
+     * @internal
+     */
     public static function staticPropertyInjectionUnsupported(string $class, string $property): self
     {
         return new self(sprintf('Static property %s::$%s cannot be injected.', $class, $property));
     }
 
+    /**
+     * @internal
+     */
     public static function unresolvableProperty(
         string  $class,
         string  $property,
@@ -146,6 +206,9 @@ final class ResolutionException extends ContainerException
         ));
     }
 
+    /**
+     * @internal
+     */
     public static function propertyInjectionFailed(
         string    $class,
         string    $property,
@@ -158,6 +221,8 @@ final class ResolutionException extends ContainerException
     /**
      * @param class-string $handler
      * @param class-string $attribute
+     *
+     * @internal
      */
     public static function propertyHandlerFailed(
         string    $handler,
@@ -176,6 +241,9 @@ final class ResolutionException extends ContainerException
         ), 0, $previous);
     }
 
+    /**
+     * @internal
+     */
     public static function lazyPropertyUnsupported(
         string $class,
         string $property,
@@ -190,6 +258,9 @@ final class ResolutionException extends ContainerException
         ));
     }
 
+    /**
+     * @internal
+     */
     public static function lazyPropertyCreationFailed(
         string    $class,
         string    $property,
@@ -207,6 +278,8 @@ final class ResolutionException extends ContainerException
 
     /**
      * @param class-string $expectedClass
+     *
+     * @internal
      */
     public static function lazyPropertyTypeMismatch(
         string $identifier,
@@ -222,6 +295,9 @@ final class ResolutionException extends ContainerException
         ));
     }
 
+    /**
+     * @internal
+     */
     public static function referenceParameterUnsupported(string $class, string $method, string $parameter): self
     {
         return new self(sprintf(
@@ -232,6 +308,9 @@ final class ResolutionException extends ContainerException
         ));
     }
 
+    /**
+     * @internal
+     */
     public static function unresolvableParameter(
         string     $class,
         string     $method,
@@ -251,6 +330,8 @@ final class ResolutionException extends ContainerException
 
     /**
      * @param list<string> $candidates
+     *
+     * @internal
      */
     public static function ambiguousParameter(
         string $class,

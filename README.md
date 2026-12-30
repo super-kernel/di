@@ -22,13 +22,13 @@ The package provides `psr/container-implementation` 2.0. The container reads the
 - Custom property Attributes, definers, and resolvers as extension points.
 - The root container restored from the metadata of `skernel build`, without scanning at start.
 - Resolution of a new object outside the container's sharing when the caller owns it.
+- Detection of a circular dependency, reported with the chain of entries.
 
 It does not provide:
 
 - child containers, scopes, or per-request lifetimes;
 - registration or replacement of entries at run time;
 - a compiled container;
-- detection of circular dependencies;
 - protection against two coroutines creating the same entry at once.
 
 ## Quick start
@@ -119,11 +119,11 @@ It prints `Hello, SuperKernel!`.
 
 - Run `skernel build` after `composer install` or `composer update` and after changing autoload rules or annotated classes, or start with `skernel run`, which builds first. When the metadata is missing or outdated, `ContainerProvider` raises `SuperKernel\Metadata\Exception\BuildRequiredException`, whose message ends with ``Run `skernel build` to generate the project metadata.`` A changed annotated class is not detected; the container keeps using the metadata of the last build.
 - `get()` raises `SuperKernel\Di\Exception\NotFoundException`, a PSR-11 not-found exception, for an identifier without a definition, and `SuperKernel\Di\Exception\ResolutionException`, a PSR-11 container exception, for every other failure, with the original exception as its previous one. PSR-11 exceptions thrown by your constructors and factories pass through unchanged.
-- An invalid declaration, such as two providers for one identifier, is reported at the first lookup that needs it, not by `skernel build`. Two providers for one identifier make every lookup of an entry not yet created fail.
+- An invalid declaration is reported at the first lookup that needs it. Two providers for one identifier, two `#[Provider]`s or two `#[FactoryProvider]`s, make every lookup of an entry not yet created fail, and `has()` reports `false`. The first call of `DefinitionFactoryInterface::get()` raises such an error whatever the identifier, with a message such as `Provider Src\Greeting\Greeter is declared by both Src\Greeting\EnglishGreeter and Src\Greeting\FrenchGreeter.` as its innermost previous exception.
 - `has()` never creates an entry: it reports whether an identifier is kept or has a definition, and reports `false` when finding the definition fails.
 - The first value created for an identifier is kept for the life of the container; a class or interface identifier must resolve to an instance of that type.
 - A property is injected after the constructor returns, so the constructor cannot use it. A lazy property holds a proxy, which is not identical (`===`) to the container's entry.
-- A circular dependency ends the process with a fatal error.
+- An entry that depends on itself through a chain of entries raises `ResolutionException` with the chain, such as `Circular dependency: Src\A -> Src\B -> Src\A.` The chain is kept per Swoole coroutine and per fiber, so two coroutines or fibers that create one entry at once are not a cycle: both create it, and the first value completed is kept.
 
 ## Documentation
 

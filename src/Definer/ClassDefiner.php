@@ -12,6 +12,10 @@ use SuperKernel\Di\Exception\NotFoundException;
 
 /**
  * Defines instantiable class identifiers for constructor resolution.
+ *
+ * DI discovers it through #[Definer].
+ *
+ * @internal
  */
 #[Definer]
 final class ClassDefiner implements DefinerInterface
@@ -21,6 +25,9 @@ final class ClassDefiner implements DefinerInterface
         return InstantiableClass::exists($id);
     }
 
+    /**
+     * @throws NotFoundException When the identifier is not an instantiable class
+     */
     public function get(string $id): DefinitionInterface
     {
         if (!InstantiableClass::exists($id)) {

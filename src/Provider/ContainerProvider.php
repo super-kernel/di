@@ -23,6 +23,11 @@ use SuperKernel\Metadata\Provider\VendorDirProvider;
 use SuperKernel\Reflector\Provider\ReflectorProvider;
 use Throwable;
 
+/**
+ * Restores the root container from the metadata that `skernel build` generated, or returns a supplied container.
+ *
+ * DI discovers it through #[FactoryProvider]; call it directly to start an application without a container.
+ */
 #[
     FactoryProvider(ContainerInterface::class),
     FactoryProvider(PsrContainerInterface::class),

@@ -24,6 +24,10 @@ use function count;
 
 /**
  * Resolves the ordered arguments required by a class method.
+ *
+ * DI discovers it through #[Resolver].
+ *
+ * @internal
  */
 #[Resolver(priority: 0)]
 final readonly class MethodResolver implements ResolverInterface

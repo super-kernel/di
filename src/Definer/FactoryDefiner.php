@@ -18,12 +18,22 @@ use Throwable;
 use function array_key_exists;
 use function sprintf;
 
+/**
+ * Defines the identifiers that a #[FactoryProvider] declares, so that their factory-provider creates them.
+ *
+ * DI discovers it through #[Definer].
+ *
+ * @internal
+ */
 #[Definer(priority: 100)]
 final readonly class FactoryDefiner implements DefinerInterface
 {
     /** @var array<class-string, class-string> */
     private array $factoryProviders;
 
+    /**
+     * @throws InvalidArgumentException When two classes declare the same identifier; the message names both
+     */
     public function __construct(AnnotationCollectorInterface $collector)
     {
         $factoryProviders = [];
@@ -53,6 +63,10 @@ final readonly class FactoryDefiner implements DefinerInterface
         return array_key_exists($id, $this->factoryProviders);
     }
 
+    /**
+     * @throws NotFoundException        When the identifier has no declaration
+     * @throws InvalidArgumentException When the declaring class cannot be reflected or does not fit the declaration
+     */
     public function get(string $id): DefinitionInterface
     {
         if (!array_key_exists($id, $this->factoryProviders)) {

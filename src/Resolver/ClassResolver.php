@@ -25,6 +25,10 @@ use function is_string;
 
 /**
  * Resolves class definitions through constructor autowiring.
+ *
+ * DI discovers it through #[Resolver].
+ *
+ * @internal
  */
 #[Resolver(priority: 200)]
 final readonly class ClassResolver implements ResolverInterface

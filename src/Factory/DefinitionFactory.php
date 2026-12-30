@@ -111,6 +111,9 @@ final class DefinitionFactory implements DefinitionFactoryInterface
     {
     }
 
+    /**
+     * @throws ContainerExceptionInterface When a definer cannot be created or dispatch fails
+     */
     public function get(string $id): ?DefinitionInterface
     {
         if (array_key_exists($id, $this->definitions)) {

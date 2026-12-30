@@ -16,6 +16,10 @@ use Throwable;
 
 /**
  * Resolves provider definitions through the container-owned provider class.
+ *
+ * DI discovers it through #[Resolver].
+ *
+ * @internal
  */
 #[Resolver(priority: 300)]
 final readonly class ProviderResolver implements ResolverInterface
