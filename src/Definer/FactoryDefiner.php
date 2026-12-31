@@ -6,7 +6,6 @@ namespace SuperKernel\Di\Definer;
 
 use InvalidArgumentException;
 use ReflectionClass;
-use SuperKernel\Attribute\Definer;
 use SuperKernel\Attribute\FactoryProvider;
 use SuperKernel\Contract\AnnotationCollectorInterface;
 use SuperKernel\Di\Contract\DefinerInterface;
@@ -21,11 +20,10 @@ use function sprintf;
 /**
  * Defines the identifiers that a #[FactoryProvider] declares, so that their factory-provider creates them.
  *
- * DI discovers it through #[Definer].
+ * Built into every container through DefinitionFactory.
  *
  * @internal
  */
-#[Definer(priority: 100)]
 final readonly class FactoryDefiner implements DefinerInterface
 {
     /** @var array<class-string, class-string> */

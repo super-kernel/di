@@ -5,7 +5,6 @@ declare(strict_types=1);
 namespace SuperKernel\Di\Resolver;
 
 use Psr\Container\ContainerExceptionInterface;
-use SuperKernel\Attribute\Resolver;
 use SuperKernel\Contract\ContainerInterface;
 use SuperKernel\Contract\ReflectorInterface;
 use SuperKernel\Di\Contract\DefinitionInterface;
@@ -20,11 +19,10 @@ use Throwable;
 /**
  * Dispatches exact native property Attributes to their discovered handlers in reflection order.
  *
- * DI discovers it through #[Resolver].
+ * Built into every container through ResolverFactory.
  *
  * @internal
  */
-#[Resolver(priority: 100)]
 final class PropertyResolver implements ResolverInterface
 {
     private PropertyDispatcherInterface $dispatcher {

@@ -6,7 +6,6 @@ namespace SuperKernel\Di\Definer;
 
 use InvalidArgumentException;
 use ReflectionClass;
-use SuperKernel\Attribute\Definer;
 use SuperKernel\Attribute\Provider;
 use SuperKernel\Contract\AnnotationCollectorInterface;
 use SuperKernel\Di\Contract\DefinerInterface;
@@ -23,11 +22,10 @@ use function sprintf;
 /**
  * Defines the identifiers that a #[Provider] declares, either as the class itself or as a distinct provider class.
  *
- * DI discovers it through #[Definer].
+ * Built into every container through DefinitionFactory.
  *
  * @internal
  */
-#[Definer(priority: 200)]
 final readonly class ProviderDefiner implements DefinerInterface
 {
     /** @var array<class-string, class-string> */

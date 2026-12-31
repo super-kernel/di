@@ -9,7 +9,6 @@ use Psr\Container\NotFoundExceptionInterface;
 use ReflectionClass;
 use ReflectionNamedType;
 use ReflectionUnionType;
-use SuperKernel\Attribute\Resolver;
 use SuperKernel\Contract\ContainerInterface;
 use SuperKernel\Di\Contract\DefinitionInterface;
 use SuperKernel\Di\Contract\ResolverInterface;
@@ -25,11 +24,10 @@ use function count;
 /**
  * Resolves the ordered arguments required by a class method.
  *
- * DI discovers it through #[Resolver].
+ * Built into every container through ResolverFactory.
  *
  * @internal
  */
-#[Resolver(priority: 0)]
 final readonly class MethodResolver implements ResolverInterface
 {
     public function __construct(private ContainerInterface $container)

@@ -8,6 +8,7 @@ use Psr\Container\ContainerExceptionInterface;
 use Psr\Container\ContainerInterface as PsrContainerInterface;
 use SuperKernel\Contract\AnnotationCollectorInterface;
 use SuperKernel\Contract\ContainerInterface;
+use SuperKernel\Contract\ReflectorInterface;
 use SuperKernel\Di\Contract\DefinitionFactoryInterface;
 use SuperKernel\Di\Contract\DefinitionInterface;
 use SuperKernel\Di\Contract\PendingEntriesInterface;
@@ -19,6 +20,7 @@ use SuperKernel\Di\Factory\DefinitionFactory;
 use SuperKernel\Di\Factory\ResolverFactory;
 use SuperKernel\Di\Storage\PendingEntries;
 use SuperKernel\Di\Storage\RetainedEntries;
+use SuperKernel\Reflector\Provider\ReflectorProvider;
 use Throwable;
 
 use function class_exists;
@@ -39,6 +41,10 @@ final readonly class Container implements ContainerInterface
     private PendingEntriesInterface $pendingEntries;
 
     /**
+     * The container always resolves Provider, FactoryProvider, and class definitions and Autowired properties through
+     * its built-in definers, resolvers, and property handler; collected ones join them by priority. Without a supplied
+     * ReflectorInterface entry, the container keeps the one that the reflector's ReflectorProvider creates.
+     *
      * @param array<string, mixed> $entries Shared services already created in this process;
      *                                      reserved IDs remain canonical
      *
@@ -69,6 +75,10 @@ final readonly class Container implements ContainerInterface
             }
 
             $this->retainedEntries->retain($id, $instance);
+        }
+
+        if (!$this->retainedEntries->has(ReflectorInterface::class)) {
+            $this->retainedEntries->retain(ReflectorInterface::class, new ReflectorProvider()());
         }
     }
 

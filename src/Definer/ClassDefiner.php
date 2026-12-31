@@ -4,7 +4,6 @@ declare(strict_types=1);
 
 namespace SuperKernel\Di\Definer;
 
-use SuperKernel\Attribute\Definer;
 use SuperKernel\Di\Contract\DefinerInterface;
 use SuperKernel\Di\Contract\DefinitionInterface;
 use SuperKernel\Di\Definition\ClassDefinition;
@@ -13,11 +12,10 @@ use SuperKernel\Di\Exception\NotFoundException;
 /**
  * Defines instantiable class identifiers for constructor resolution.
  *
- * DI discovers it through #[Definer].
+ * Built into every container through DefinitionFactory.
  *
  * @internal
  */
-#[Definer]
 final class ClassDefiner implements DefinerInterface
 {
     public function support(string $id): bool
