@@ -90,7 +90,7 @@ echo $container->get(Greeter::class)->greet('SuperKernel'), PHP_EOL;
 
 ```bash
 skernel build
-php bin/greet.php
+skernel php bin/greet.php
 ```
 
 它会打印 `Hello, SuperKernel!`。
